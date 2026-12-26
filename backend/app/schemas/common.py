@@ -1,10 +1,10 @@
-"""Shared API response and error envelope schemas."""
+"""Shared API response, pagination, and error envelope schemas."""
 
 from __future__ import annotations
 
 from typing import Any
 
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 
 class ErrorDetail(BaseModel):
@@ -21,3 +21,10 @@ class ErrorResponse(BaseModel):
     error: ErrorDetail
     request_id: str
 
+
+class PaginationMeta(BaseModel):
+    """Pagination metadata returned alongside list responses."""
+
+    total: int = Field(ge=0)
+    limit: int = Field(ge=1)
+    offset: int = Field(ge=0)

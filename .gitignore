@@ -18,13 +18,13 @@ credentials*.json
 # --- Uploaded PDFs & Generated Document Data (NEVER commit PDFs/artifacts) ---
 *.pdf
 *.PDF
-data/
-uploads/
-storage/
-artifacts/
-backend/data/
-backend/uploads/
-backend/storage/
+/data/
+/uploads/
+/storage/
+/artifacts/
+/backend/data/
+/backend/uploads/
+/backend/storage/
 tmp/
 temp/
 

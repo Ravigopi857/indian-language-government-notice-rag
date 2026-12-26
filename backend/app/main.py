@@ -14,6 +14,8 @@ from app.api.v1.router import api_v1_router
 from app.core.config import Settings, get_settings
 from app.core.exceptions import register_exception_handlers
 from app.core.logging import configure_logging, get_logger, request_id_ctx, shutdown_logging
+from app.db.session import create_db_engine, create_session_factory
+from app.storage import create_storage_provider
 from app.utils.paths import initialize_runtime_directories
 
 logger = get_logger("main")
@@ -33,8 +35,16 @@ async def _lifespan(app: FastAPI) -> AsyncIterator[None]:
     initialize_runtime_directories(
         data_dir=settings.resolved_data_dir,
         upload_dir=settings.resolved_upload_dir,
+        storage_dir=settings.resolved_storage_dir,
         log_dir=settings.resolved_log_dir if settings.log_file_enabled else None,
     )
+    app.state.storage = create_storage_provider(settings)
+    db_engine = create_db_engine(
+        settings.resolved_database_url,
+        echo=settings.database_echo,
+    )
+    app.state.db_engine = db_engine
+    app.state.session_factory = create_session_factory(db_engine)
     logger.info(
         "Starting %s v%s (env=%s)",
         settings.app_name,
@@ -45,6 +55,7 @@ async def _lifespan(app: FastAPI) -> AsyncIterator[None]:
         yield
     finally:
         logger.info("Shutting down %s", settings.app_name)
+        db_engine.dispose()
         shutdown_logging()
 
 

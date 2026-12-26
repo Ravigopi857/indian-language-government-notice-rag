@@ -49,7 +49,13 @@ class Settings(BaseSettings):
     # Storage paths
     data_dir: Path = Path("data")
     upload_dir: Path = Path("data/uploads")
+    storage_backend: Literal["local"] = "local"
+    storage_dir: Path = Path("data/storage")
     max_upload_size_mb: int = Field(default=25, ge=1, le=500)
+
+    # Database (SQLite default; PostgreSQL-compatible URL supported)
+    database_url: str = Field(default="sqlite:///./data/bharatdocs.db", min_length=1)
+    database_echo: bool = False
 
     @field_validator("api_v1_prefix")
     @classmethod
@@ -106,6 +112,30 @@ class Settings(BaseSettings):
     @property
     def resolved_log_dir(self) -> Path:
         return self.resolve_path(self.log_dir)
+
+    @property
+    def resolved_storage_dir(self) -> Path:
+        return self.resolve_path(self.storage_dir)
+
+    @property
+    def sqlite_db_path(self) -> Path | None:
+        """Return resolved filesystem path when database_url is file-backed SQLite."""
+        prefix = "sqlite:///"
+        if not self.database_url.startswith(prefix):
+            return None
+        raw_path = self.database_url[len(prefix) :]
+        if raw_path == ":memory:" or raw_path.startswith("file::memory:"):
+            return None
+        candidate = Path(raw_path)
+        return candidate if candidate.is_absolute() else self.resolve_path(candidate)
+
+    @property
+    def resolved_database_url(self) -> str:
+        """Resolve relative SQLite file paths against REPO_ROOT; keep other URLs intact."""
+        db_path = self.sqlite_db_path
+        if db_path is None:
+            return self.database_url
+        return f"sqlite:///{db_path.as_posix()}"
 
 
 @lru_cache(maxsize=1)

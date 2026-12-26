@@ -25,6 +25,7 @@ def initialize_runtime_directories(
     *,
     data_dir: Path,
     upload_dir: Path,
+    storage_dir: Path | None = None,
     log_dir: Path | None = None,
 ) -> dict[str, Path]:
     """Initialize required local runtime directories at application startup."""
@@ -32,6 +33,8 @@ def initialize_runtime_directories(
         "data_dir": ensure_directory(data_dir),
         "upload_dir": ensure_directory(upload_dir),
     }
+    if storage_dir is not None:
+        initialized["storage_dir"] = ensure_directory(storage_dir)
     if log_dir is not None:
         initialized["log_dir"] = ensure_directory(log_dir)
     return initialized

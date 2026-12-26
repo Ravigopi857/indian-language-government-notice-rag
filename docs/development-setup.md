@@ -33,6 +33,8 @@ Copy-Item .env.example .env
 Key defaults in `.env.example`:
 - `API_HOST=127.0.0.1` and `API_PORT=8000`
 - `CORS_ORIGINS=http://localhost:5173,http://127.0.0.1:5173`
+- `DATABASE_URL=sqlite:///./data/bharatdocs.db` (stored outside tracked source; PostgreSQL URLs supported)
+- `STORAGE_BACKEND=local` and `STORAGE_DIR=data/storage`
 - `LOG_FORMAT=text` (change to `json` for structured JSON logs)
 - `VITE_API_BASE_URL=http://127.0.0.1:8000`
 
@@ -50,6 +52,14 @@ python -m venv .venv
 .\.venv\Scripts\Activate.ps1
 python -m pip install --upgrade pip
 pip install -r requirements.txt -r requirements-dev.txt
+```
+
+Run database migrations (creates/updates the local SQLite schema):
+
+```powershell
+cd backend
+.\.venv\Scripts\Activate.ps1
+alembic upgrade head
 ```
 
 Run the FastAPI development server:

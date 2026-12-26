@@ -52,7 +52,18 @@ BharatDocs AI is architected as a modular, local-first-capable SaaS platform for
 
 ### Health & Readiness (`app/api/v1/health.py`)
 - `GET /api/v1/health`: Lightweight liveness probe returning service status, application name, version, environment, and UTC timestamp.
-- `GET /api/v1/health/ready`: Readiness probe verifying local runtime directories (`DATA_DIR`, `UPLOAD_DIR`, and `LOG_DIR` when file logging is enabled) are accessible.
+- `GET /api/v1/health/ready`: Readiness probe verifying local runtime directories (`DATA_DIR`, `UPLOAD_DIR`, `STORAGE_DIR`, `LOG_DIR`) and live SQL database connectivity (`SELECT 1`).
+
+---
+
+## 4. Phase 3 Backend Application Foundations
+
+- **Database & Migrations (`app/db/`, `alembic/`):** SQLAlchemy 2.x engine and session management supporting SQLite by default (`data/bharatdocs.db`, stored outside tracked source) with PostgreSQL-compatible URL configuration and Alembic schema migrations (`0001_initial_schema`).
+- **Domain Models (`app/models/`):**
+  - `Document`: tracks metadata (`filename`, `file_type`, `size_bytes`, `checksum_sha256`, `language`, `document_category`, `page_count`, `storage_key`), lifecycle status (`pending`, `processing`, `ready`, `failed`), timestamps, and `error_details`.
+  - `ProcessingJob`: database-backed job records linked to `Document` (`status`, `task_type`, `retry_count`, `started_at`, `completed_at`, `error_details`) without external queue dependencies.
+- **Storage Abstraction (`app/storage/`):** `StorageProvider` interface with `LocalFileStorage` enforcing strict key validation and path-traversal prevention inside `STORAGE_DIR`.
+- **Repositories, Services & API v1 (`app/repositories/`, `app/services/`, `app/api/v1/`):** Layered data access and business rules exposed via paginated read endpoints `GET /api/v1/documents`, `GET /api/v1/documents/{document_id}`, `GET /api/v1/jobs`, and `GET /api/v1/jobs/{job_id}`.
 
 ---
 
@@ -64,9 +75,10 @@ BharatDocs AI is architected as a modular, local-first-capable SaaS platform for
 
 ---
 
-## 5. Planned Extension Points (Phase 2+)
+## 6. Planned Extension Points (Phase 4+)
 
-The following areas are intentionally kept clean and unimplemented in Phase 1:
-- `backend/app/services/`: Reserved for document ingestion, OCR, text normalization, chunking, embeddings, and RAG orchestration in later phases.
-- Storage and vector integrations: Will plug into `Settings` and `health/ready` checks as they are introduced.
+The following areas are intentionally deferred beyond Phase 3:
+- Document ingestion/upload, digital/scanned PDF extraction, multilingual OCR (Hindi, Telugu, Kannada), image processing, structured table extraction, and handwriting-recognition feasibility (Phase 4).
+- Chunking, embeddings, Qdrant vector search, visual retrieval, and agentic RAG orchestration (subsequent phases).
+- **Phase 2 Dataset Validation Notes:** Inspection of `E:\indian-RAG-PDFs` verified that even digitally generated Indian government PDFs (e.g., Kannada Nudi ASCII fonts and Telugu PDFs with corrupted `ToUnicode` CMaps) require OCR or font-normalization fallback alongside scanned/hybrid pages. See [dataset-inventory.md](dataset-inventory.md) and [dataset-validation.md](dataset-validation.md).
 

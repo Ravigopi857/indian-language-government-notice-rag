@@ -32,13 +32,13 @@ def test_health_endpoint_returns_ok_and_request_id(client: TestClient) -> None:
     assert "timestamp" in data
 
 
-def test_readiness_endpoint_succeeds_when_directories_exist(client: TestClient) -> None:
+def test_readiness_endpoint_succeeds_when_subsystems_ready(client: TestClient) -> None:
     response = client.get("/api/v1/health/ready")
     assert response.status_code == 200
     data = response.json()
     assert data["status"] == "ready"
     check_names = {check["name"] for check in data["checks"]}
-    assert check_names == {"data_dir", "upload_dir", "log_dir"}
+    assert check_names == {"data_dir", "upload_dir", "storage_dir", "log_dir", "database"}
     assert all(check["status"] == "ok" for check in data["checks"])
 
 
@@ -49,10 +49,11 @@ def test_readiness_endpoint_returns_503_when_directory_missing(tmp_path: Path) -
         log_file_enabled=False,
         data_dir=tmp_path / "data",
         upload_dir=missing_upload_dir,
+        storage_dir=tmp_path / "data" / "storage",
+        database_url=f"sqlite:///{(tmp_path / 'ready.db').as_posix()}",
     )
     app = create_app(settings)
     with TestClient(app) as test_client:
-        # Remove upload_dir after startup to simulate unavailable storage
         missing_upload_dir.rmdir()
         response = test_client.get("/api/v1/health/ready")
 
@@ -63,3 +64,17 @@ def test_readiness_endpoint_returns_503_when_directory_missing(tmp_path: Path) -
     upload_check = next(item for item in data["checks"] if item["name"] == "upload_dir")
     assert upload_check["status"] == "error"
 
+
+def test_readiness_endpoint_returns_503_when_database_unavailable(client: TestClient) -> None:
+    original_engine = client.app.state.db_engine
+    client.app.state.db_engine = None
+    try:
+        response = client.get("/api/v1/health/ready")
+    finally:
+        client.app.state.db_engine = original_engine
+
+    assert response.status_code == 503
+    data = response.json()
+    assert data["status"] == "not_ready"
+    db_check = next(item for item in data["checks"] if item["name"] == "database")
+    assert db_check["status"] == "error"

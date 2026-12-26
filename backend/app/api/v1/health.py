@@ -9,6 +9,7 @@ from fastapi import APIRouter, Request, status
 from fastapi.responses import JSONResponse
 
 from app.core.config import Settings, get_settings
+from app.db.session import check_database_connectivity
 from app.schemas.health import HealthResponse, ReadinessCheck, ReadinessResponse
 from app.utils.paths import is_directory_writable
 
@@ -28,6 +29,18 @@ def _check_directory(name: str, path: Path) -> ReadinessCheck:
         status="error",
         detail=f"Directory is missing or not writable: {path}",
     )
+
+
+def _check_database(request: Request) -> ReadinessCheck:
+    engine = getattr(request.app.state, "db_engine", None)
+    if engine is None:
+        return ReadinessCheck(
+            name="database",
+            status="error",
+            detail="Database engine is not initialized.",
+        )
+    ok, detail = check_database_connectivity(engine)
+    return ReadinessCheck(name="database", status="ok" if ok else "error", detail=detail)
 
 
 @router.get(
@@ -53,14 +66,16 @@ async def get_health(request: Request) -> HealthResponse:
     summary="Service readiness check",
 )
 async def get_readiness(request: Request) -> ReadinessResponse | JSONResponse:
-    """Verify local runtime directories required for service operation."""
+    """Verify local runtime directories, storage, and database connectivity."""
     settings = _get_app_settings(request)
     checks = [
         _check_directory("data_dir", settings.resolved_data_dir),
         _check_directory("upload_dir", settings.resolved_upload_dir),
+        _check_directory("storage_dir", settings.resolved_storage_dir),
     ]
     if settings.log_file_enabled:
         checks.append(_check_directory("log_dir", settings.resolved_log_dir))
+    checks.append(_check_database(request))
 
     all_ok = all(check.status == "ok" for check in checks)
     payload = ReadinessResponse(
@@ -77,4 +92,3 @@ async def get_readiness(request: Request) -> ReadinessResponse | JSONResponse:
             content=payload.model_dump(mode="json"),
         )
     return payload
-
